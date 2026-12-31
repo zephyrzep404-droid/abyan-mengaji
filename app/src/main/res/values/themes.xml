@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.YukNgaji" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#10294F</item>
+        <item name="android:statusBarColor">#10294F</item>
+        <item name="android:navigationBarColor">#0B1D38</item>
+    </style>
+</resources>
