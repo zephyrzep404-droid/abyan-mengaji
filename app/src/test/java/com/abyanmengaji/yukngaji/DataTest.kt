@@ -21,7 +21,7 @@ class DataTest {
         )
         assertEquals(
             listOf("Alif", "Ba", "Ta", "Tsa", "Jim", "Ha", "Kha", "Dal", "Dzal", "Ra",
-                "Zal", "Sin", "Syin", "Shad", "Dhad", "Tha", "Zha", "'Ain", "Ghain", "Fa",
+                "Zai", "Sin", "Syin", "Shad", "Dhad", "Tha", "Zha", "'Ain", "Ghain", "Fa",
                 "Qof", "Kaf", "Lam", "Mim", "Nun", "Wau", "Ha", "Lam Alif", "Hamzah", "Ya"),
             Letters.map { it.name }
         )

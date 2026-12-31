@@ -23,7 +23,7 @@ val Letters = listOf(
     Letter("د", "Dal", "dal", "Tanpa titik"),
     Letter("ذ", "Dzal", "dzal", "Satu titik di atas, ujung lidah di gigi"),
     Letter("ر", "Ra", "ra", "Tanpa titik"),
-    Letter("ز", "Zal", "zai", "Satu titik di atas"),
+    Letter("ز", "Zai", "zai", "Satu titik di atas"),
     Letter("س", "Sin", "sin", "S tipis"),
     Letter("ش", "Syin", "syin", "Tiga titik di atas, bunyi sy"),
     Letter("ص", "Shad", "shad", "S tebal"),
