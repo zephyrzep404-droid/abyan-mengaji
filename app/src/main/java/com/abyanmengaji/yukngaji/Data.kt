@@ -10,9 +10,8 @@ data class Doa(
     val slug: String
 )
 
-// 29 huruf hijaiyah termasuk hamzah, urutan yang umum diajarkan di Indonesia.
-// Dua huruf bernama Ha dibedakan: ح Ha berat dari tengah tenggorokan,
-// ه Ha ringan seperti h biasa.
+// 30 huruf hijaiyah persis susunan gambar conk (2027-01-01).
+// Ha (ح) berat dari tengah tenggorokan, Ha (ه) ringan seperti h biasa.
 val Letters = listOf(
     Letter("ا", "Alif", "alif", "Awal huruf hijaiyah"),
     Letter("ب", "Ba", "ba", "Satu titik di bawah"),
@@ -24,23 +23,24 @@ val Letters = listOf(
     Letter("د", "Dal", "dal", "Tanpa titik"),
     Letter("ذ", "Dzal", "dzal", "Satu titik di atas, ujung lidah di gigi"),
     Letter("ر", "Ra", "ra", "Tanpa titik"),
-    Letter("ز", "Zai", "zai", "Satu titik di atas"),
+    Letter("ز", "Zal", "zai", "Satu titik di atas"),
     Letter("س", "Sin", "sin", "S tipis"),
     Letter("ش", "Syin", "syin", "Tiga titik di atas, bunyi sy"),
     Letter("ص", "Shad", "shad", "S tebal"),
     Letter("ض", "Dhad", "dhad", "D tebal dari tepi lidah"),
     Letter("ط", "Tha", "tha", "T tebal"),
     Letter("ظ", "Zha", "zha", "Dz tebal, ujung lidah di gigi"),
-    Letter("ع", "Ain", "ain", "Dari tengah tenggorokan"),
-    Letter("غ", "Ghain", "ghain", "Seperti berkumur di pangkal tenggorokan"),
+    Letter("ع", "'Ain", "ain", "Dari tengah tenggorokan"),
+    Letter("غ", "Ghain", "ghain", "Satu titik di atas, dari ujung tenggorokan seperti berkumur ringan"),
     Letter("ف", "Fa", "fa", "Satu titik di atas"),
-    Letter("ق", "Qaf", "qaf", "Dua titik di atas, dari pangkal lidah"),
+    Letter("ق", "Qof", "qaf", "Dua titik di atas, dari pangkal lidah"),
     Letter("ك", "Kaf", "kaf", "Bunyi k biasa"),
     Letter("ل", "Lam", "lam", "Bunyi l"),
     Letter("م", "Mim", "mim", "Bunyi m dari dua bibir"),
     Letter("ن", "Nun", "nun", "Satu titik di atas"),
     Letter("و", "Wau", "wau", "Bunyi w"),
     Letter("ه", "Ha", "ha2", "Ha ringan seperti h biasa"),
+    Letter("لا", "Lam Alif", "lamalif", "Gabungan Lam dan Alif"),
     Letter("ء", "Hamzah", "hamzah", "Bunyi putus di tenggorokan"),
     Letter("ي", "Ya", "ya", "Dua titik di bawah")
 )

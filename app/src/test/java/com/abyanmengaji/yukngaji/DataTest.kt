@@ -7,13 +7,24 @@ import org.junit.Test
 class DataTest {
     @Test
     fun lettersComplete() {
-        assertEquals(29, Letters.size)
-        assertEquals(29, Letters.map { it.slug }.toSet().size)
+        assertEquals(30, Letters.size)
+        assertEquals(30, Letters.map { it.slug }.toSet().size)
         assertEquals("alif", Letters.first().slug)
         assertEquals("ya", Letters.last().slug)
         assertTrue(Letters.any { it.slug == "ha" })
         assertTrue(Letters.any { it.slug == "ha2" })
         assertTrue(Letters.any { it.slug == "hamzah" })
+        // Urutan persis gambar conk: Nun, Wau, Ha, Lam Alif, Hamzah, Ya
+        assertEquals(
+            listOf("nun", "wau", "ha2", "lamalif", "hamzah", "ya"),
+            Letters.takeLast(6).map { it.slug }
+        )
+        assertEquals(
+            listOf("Alif", "Ba", "Ta", "Tsa", "Jim", "Ha", "Kha", "Dal", "Dzal", "Ra",
+                "Zal", "Sin", "Syin", "Shad", "Dhad", "Tha", "Zha", "'Ain", "Ghain", "Fa",
+                "Qof", "Kaf", "Lam", "Mim", "Nun", "Wau", "Ha", "Lam Alif", "Hamzah", "Ya"),
+            Letters.map { it.name }
+        )
     }
 
     @Test

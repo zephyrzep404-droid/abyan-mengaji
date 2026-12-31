@@ -94,7 +94,11 @@ private fun YukNgajiApp() {
     var screen by remember { mutableStateOf(Screen.Home) }
     val prefix = if (voice == "laki") "l" else "w"
 
-    BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
+    val goHome: () -> Unit = {
+        player.stop()
+        screen = Screen.Home
+    }
+    BackHandler(enabled = screen != Screen.Home) { goHome() }
 
     Box(
         modifier = Modifier
@@ -113,16 +117,16 @@ private fun YukNgajiApp() {
                 }
             )
             Screen.Hijaiyah -> HijaiyahScreen(
-                onBack = { screen = Screen.Home },
+                onBack = goHome,
                 onLetter = { player.play("${prefix}_${it.slug}") }
             )
             Screen.Doa -> DoaScreen(
-                onBack = { screen = Screen.Home },
+                onBack = goHome,
                 onPlay = { player.play("${prefix}_${it.slug}") }
             )
             Screen.Suara -> SuaraScreen(
                 voice = voice,
-                onBack = { screen = Screen.Home },
+                onBack = goHome,
                 onSelect = {
                     voice = it
                     prefs.edit().putString("voice", it).apply()
@@ -130,7 +134,7 @@ private fun YukNgajiApp() {
                 onPreview = { player.play("${if (it == "laki") "l" else "w"}_contoh") }
             )
             Screen.Bermain -> BermainScreen(
-                onBack = { screen = Screen.Home },
+                onBack = goHome,
                 onHear = { player.play("${prefix}_${it.slug}") }
             )
         }
