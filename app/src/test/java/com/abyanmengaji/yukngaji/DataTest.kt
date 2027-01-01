@@ -32,4 +32,10 @@ class DataTest {
         assertEquals(4, DoaList.size)
         assertEquals(4, DoaList.map { it.slug }.toSet().size)
     }
+    @Test
+    fun jilidComplete() {
+        assertEquals(6, JilidList.size)
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), JilidList.map { it.number })
+        assertTrue(JilidList.all { it.examples.isNotEmpty() && it.slugs.isNotEmpty() })
+    }
 }

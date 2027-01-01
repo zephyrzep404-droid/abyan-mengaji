@@ -75,3 +75,34 @@ val DoaList = listOf(
         "doa_belajar"
     )
 )
+
+data class Jilid(
+    val number: Int,
+    val title: String,
+    val pokok: String,
+    val examples: List<String>,
+    val slugs: List<String>
+)
+
+// Enam jilid bertahap; latihan dibuat sendiri dari kaidah umum,
+// bukan menyalin isi atau susunan halaman buku mana pun.
+val JilidList = listOf(
+    Jilid(1, "Huruf tunggal berfathah", "Dibaca langsung: a, ba, ta, tsa",
+        listOf("أَ", "بَ", "تَ", "ثَ", "جَ", "حَ", "خَ", "دَ", "ذَ", "رَ", "زَ", "سَ", "شَ", "صَ", "ضَ", "طَ"),
+        listOf("alif", "ba", "ta", "tsa")),
+    Jilid(2, "Huruf bersambung dan bacaan panjang", "Huruf awal, tengah, akhir, lalu mad alif",
+        listOf("بَـتَـ", "ـبَـ", "ـتَـ", "بَا", "تَا", "ثَا", "جَا", "حَا", "خَا", "دَا", "ذَا", "رَا", "زَا", "سَا", "شَا", "صَا"),
+        listOf("ba", "ta", "tsa", "jim")),
+    Jilid(3, "Kasrah, dhammah, dan mad", "Bunyi i, u, lalu bacaan panjang",
+        listOf("بِ", "بُ", "تِ", "تُ", "ثِ", "ثُ", "جِ", "جُ", "بِي", "بُو", "تِي", "تُو", "ثِي", "ثُو", "جِي", "جُو"),
+        listOf("ba", "ta", "tsa", "jim")),
+    Jilid(4, "Tanwin, sukun, dan qalqalah", "Bunyi an, in, un dan huruf mati",
+        listOf("بًا", "بٍ", "بٌ", "تًا", "تٍ", "تٌ", "بَيْ", "بَوْ", "تَيْ", "تَوْ", "أَمْ", "أَنْ", "قَدْ", "قَطْ", "يَجْعَلْ", "يَخْلُقْ"),
+        listOf("ba", "ta", "qaf", "dal")),
+    Jilid(5, "Alif lam, waqaf, dan tasydid", "Qamariyah, syamsiyah, dan bacaan ditekan",
+        listOf("الْقَمَرُ", "الشَّمْسُ", "الْكِتَابُ", "النُّورُ", "الْحَمْدُ", "الرَّحْمٰنِ", "مُحَمَّدٌ", "رَسُولٌ", "إِنَّ", "أَنَّ", "رَبِّ", "حَقٌّ"),
+        listOf("lam", "sin", "mim", "ra")),
+    Jilid(6, "Iqlab, ikhfa, dan bacaan sulit", "Hukum nun sukun, tanwin, dan waqaf",
+        listOf("مِنْ بَعْدِ", "سَمِيعٌ بَصِيرٌ", "عَلِيمٌ حَكِيمٌ", "مِنْ رَبِّهِمْ", "أَنْعَمْتَ", "الْمَغْضُوبِ", "الضَّالِّينَ", "قُلْ هُوَ اللَّهُ أَحَدٌ"),
+        listOf("nun", "ba", "sin", "ha"))
+)
