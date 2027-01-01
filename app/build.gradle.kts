@@ -11,6 +11,10 @@ plugins {
 // Task decodeSounds men-decode ke build/generated/soundRes/raw.
 val soundB64Dir = layout.projectDirectory.dir("src/main/sound-b64").asFile
 val generatedSoundResDir = File(layout.buildDirectory.get().asFile, "generated/soundRes")
+// Gambar sampul juga Base64 teks (src/main/image-b64/*.jpg.b64),
+// di-decode ke build/generated/imageRes/drawable-nodpi.
+val imageB64Dir = layout.projectDirectory.dir("src/main/image-b64").asFile
+val generatedImageResDir = File(layout.buildDirectory.get().asFile, "generated/imageRes")
 
 android {
     namespace = "com.abyanmengaji.yukngaji"
@@ -19,8 +23,8 @@ android {
         applicationId = "com.abyanmengaji.yukngaji"
         minSdk = 24
         targetSdk = 34
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         resConfigs("en", "in")
     }
     // Debug keystore tetap (Base64, kredensial debug standar) supaya
@@ -45,7 +49,7 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    sourceSets { getByName("main") { res.srcDirs("src/main/res", generatedSoundResDir) } }
+    sourceSets { getByName("main") { res.srcDirs("src/main/res", generatedSoundResDir, generatedImageResDir) } }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 
@@ -65,7 +69,23 @@ val decodeSounds = tasks.register("decodeSounds") {
         println("decodeSounds: $n suara")
     }
 }
-tasks.named("preBuild") { dependsOn(decodeSounds) }
+val decodeImages = tasks.register("decodeImages") {
+    inputs.dir(imageB64Dir)
+    outputs.dir(generatedImageResDir)
+    doLast {
+        val drawableDir = File(generatedImageResDir, "drawable-nodpi")
+        generatedImageResDir.deleteRecursively()
+        drawableDir.mkdirs()
+        var n = 0
+        imageB64Dir.listFiles()?.filter { it.name.endsWith(".jpg.b64") }?.forEach { f ->
+            val out = File(drawableDir, f.name.removeSuffix(".b64"))
+            out.writeBytes(Base64.getDecoder().decode(f.readText().replace("\n", "").trim()))
+            n++
+        }
+        println("decodeImages: $n gambar")
+    }
+}
+tasks.named("preBuild") { dependsOn(decodeSounds, decodeImages) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.00")

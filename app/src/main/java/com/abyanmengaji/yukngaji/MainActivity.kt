@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -56,6 +58,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -193,6 +197,30 @@ private fun YukNgajiApp() {
                 onHear = { player.play("${prefix}_${it.slug}") }
             )
         }
+        if (screen == Screen.Home && coverTarget == 1f) {
+            // Sampul sudah hilang penuh; tepi kiri tetap bisa digeser
+            // ke kanan untuk menutup sampul lagi (geser dua arah).
+            var edgeDrag by remember { mutableFloatStateOf(0f) }
+            Box(
+                modifier = Modifier.fillMaxSize().width(30.dp)
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { edgeDrag = 0f },
+                            onDragEnd = {
+                                if (edgeDrag > 50f) {
+                                    coverSettle = true
+                                    coverTarget = 0f
+                                }
+                            },
+                            onDragCancel = { }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            edgeDrag += dragAmount
+                        }
+                    }
+                    .semantics { contentDescription = "Geser ke kanan untuk menutup sampul" }
+            )
+        }
         if (screen == Screen.Home) {
             CoverScreen(
                 progress = cover.value,
@@ -229,6 +257,10 @@ private fun BookPageFrame() {
 
 @Composable
 private fun CoverScreen(progress: Float, targetProgress: Float, onDragTo: (Float) -> Unit, onRelease: (Float) -> Unit) {
+    // Sesudah terbuka penuh sampul benar-benar hilang, tidak ada strip
+    // bekas sampul di kiri. Menutup lagi lewat geser tepi kiri ke kanan
+    // atau tombol Tutup Sampul di Daftar Isi.
+    if (progress >= 0.999f) return
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
         var lastDrag by remember { mutableStateOf(0f) }
@@ -238,14 +270,15 @@ private fun CoverScreen(progress: Float, targetProgress: Float, onDragTo: (Float
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    // Engsel di kiri: sampul membuka keluar ke kiri dan diam
-                    // terbuka sebagai strip bekas buka buku, tidak hilang.
+                    // Sampul bergeser keluar ke kiri mengikuti jari secara
+                    // soft (redaman Lembut Klasik), lalu hilang penuh.
                     transformOrigin = TransformOrigin(0f, 0.5f)
-                    rotationY = -82f * progress
+                    rotationY = -16f * progress
+                    translationX = -progress * widthPx * 1.02f
                     cameraDistance = 24f * density
                     shadowElevation = 18f * progress
                 }
-                .background(Brush.verticalGradient(listOf(BookGreen, BookGreenDark)))
+                .background(Color(0xFF0A1F3C))
                 .pointerInput(widthPx, targetProgress) {
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -267,57 +300,61 @@ private fun CoverScreen(progress: Float, targetProgress: Float, onDragTo: (Float
                         change.consume()
                         lastDrag = dragAmount
                         totalDrag += dragAmount
-                        // Geser ke kiri membuka, ke kanan menutup. Target
-                        // dihitung dari awal seretan, sampul mengejarnya
-                        // dengan redaman (Lembut Klasik).
+                        // Geser kanan ke kiri membuka, sebaliknya menutup.
                         onDragTo((startTarget - totalDrag / (widthPx * 0.72f)).coerceIn(0f, 1f))
                     }
                 }
-                .semantics { contentDescription = "Sampul Yuk Ngaji, geser ke kiri untuk membuka" }
+                .semantics { contentDescription = "Sampul Yuk Ngaji, geser dari kanan ke kiri untuk membuka" }
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(18.dp)
-                    .border(3.dp, BookGold, RoundedCornerShape(20.dp))
-            )
-            Box(
-                modifier = Modifier.fillMaxSize().padding(28.dp)
-                    .border(1.dp, Gold.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
-            )
-            // Kilau lengkung lembaran di tengah putaran.
-            val sheen = (1f - abs(progress - 0.5f) * 2f).coerceIn(0f, 1f) * 0.28f
-            Box(
+            // Foto referensi kiriman conk menjadi sampul awal persis.
+            Image(
+                painter = painterResource(R.drawable.sampul_referensi),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = sheen), Color.Transparent)))
             )
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 54.dp),
+                modifier = Modifier.fillMaxSize()
+                    .padding(horizontal = 58.dp, vertical = 64.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("ا ب ت ث", fontSize = 44.sp, fontWeight = FontWeight.Black, color = Gold, maxLines = 1)
-                Spacer(Modifier.height(22.dp))
-                Text("Yuk!", fontSize = 58.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text("Ngaji", fontSize = 58.sp, fontWeight = FontWeight.Black, color = Gold)
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "Belajar mengaji untuk anak",
-                    fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                    textAlign = TextAlign.Center
+                // Keluarga varian 2 di tengah gerbang mihrab: ibu
+                // berkerudung memeluk anak berpeci hijau zamrud, ayah
+                // tersenyum. Tanpa teks Arab di atas judul.
+                Image(
+                    painter = painterResource(R.drawable.keluarga_varian2),
+                    contentDescription = "Ibu, ayah, dan anak tersenyum",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.width(205.dp).aspectRatio(620f / 716f)
+                        .clip(RoundedCornerShape(topStart = 96.dp, topEnd = 96.dp, bottomStart = 24.dp, bottomEnd = 24.dp))
+                        .border(
+                            2.dp, BookGold,
+                            RoundedCornerShape(topStart = 96.dp, topEnd = 96.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+                        )
                 )
-                Spacer(Modifier.height(34.dp))
-                Box(
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Gold)
-                        .clickable { onRelease(if (progress > 0.5f) 0f else 1f) }
-                        .padding(horizontal = 26.dp, vertical = 15.dp)
-                        .semantics { contentDescription = if (progress > 0.5f) "Tutup sampul" else "Buka sampul" }
-                ) {
-                    Text(
-                        if (progress > 0.5f) "Tutup Sampul" else "◀ Geser / Buka Sampul",
-                        fontSize = 18.sp, fontWeight = FontWeight.Black, color = BookGreenDark, maxLines = 1
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Text("Geser dari kanan ke kiri", fontSize = 15.sp, color = Color.White.copy(alpha = 0.9f))
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    "Yuk! Ngaji",
+                    fontSize = 38.sp, fontWeight = FontWeight.Black, color = Gold,
+                    maxLines = 1, softWrap = false, textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Belajar mengaji\nuntuk anak",
+                    fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    textAlign = TextAlign.Center, lineHeight = 23.sp
+                )
+                Spacer(Modifier.height(26.dp))
+                Text(
+                    "◀ Geser dari kanan ke kiri",
+                    fontSize = 15.sp, fontWeight = FontWeight.Black, color = Gold,
+                    maxLines = 1, softWrap = false,
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xFF0A1F3C).copy(alpha = 0.85f))
+                        .border(1.dp, BookGold.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                )
             }
         }
     }
@@ -338,7 +375,7 @@ private fun HomeScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             // Menu bergeser halus ke kanan memberi ruang bekas sampul di kiri.
-            .padding(start = (20 + 46 * coverProgress).dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("Daftar Isi", fontSize = 38.sp, fontWeight = FontWeight.Black, color = Brown)
@@ -516,7 +553,7 @@ private fun MenuCard(symbol: String, label: String, color: Color, modifier: Modi
 }
 
 @Composable
-private fun LetterCard(letter: Letter, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun LetterCard(letter: Letter, selected: Boolean, modifier: Modifier = Modifier, big: Boolean = false, onClick: () -> Unit) {
     // Kartu tidak membesar: terpilih ditandai warna + garis tepi, tidak menimpa tetangga.
     Column(
         modifier = modifier
@@ -528,19 +565,23 @@ private fun LetterCard(letter: Letter, selected: Boolean, modifier: Modifier = M
                 shape = RoundedCornerShape(23.dp)
             )
             .clickable { onClick() }
-            .padding(vertical = 10.dp, horizontal = 2.dp)
+            .padding(vertical = if (big) 18.dp else 10.dp, horizontal = 2.dp)
             .semantics { contentDescription = "Huruf ${letter.name}" },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(letter.arab, fontSize = 42.sp, fontWeight = FontWeight.Black, color = Brown, maxLines = 1)
-        Text(
-            letter.name,
-            fontSize = if (letter.name.length > 5) 12.sp else 15.sp,
-            fontWeight = FontWeight.Black,
-            color = BrownSoft,
-            maxLines = 1,
-            softWrap = false
-        )
+        Text(letter.arab, fontSize = if (big) 58.sp else 42.sp, fontWeight = FontWeight.Black, color = Brown, maxLines = 1)
+        // Nama Latin selalu kiri-ke-kanan supaya 'Ain tidak terbaca Ai'
+        // di dalam susunan kanan-ke-kiri.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(
+                letter.name,
+                fontSize = if (letter.name.length > 5) (if (big) 15.sp else 12.sp) else (if (big) 19.sp else 15.sp),
+                fontWeight = FontWeight.Black,
+                color = BrownSoft,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -576,6 +617,10 @@ private fun ScreenHeader(title: String, onBack: () -> Unit) {
 @Composable
 private fun HijaiyahScreen(onBack: () -> Unit, onLetter: (Letter) -> Unit) {
     var selected by remember { mutableStateOf<Letter?>(null) }
+    // 9 huruf per halaman (3x3), total 4 halaman: 9+9+9+3.
+    val pages = remember { Letters.chunked(9) }
+    var page by remember { mutableIntStateOf(0) }
+    var pageDrag by remember { mutableFloatStateOf(0f) }
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader("Huruf Hijaiyah", onBack)
         Text(
@@ -590,22 +635,78 @@ private fun HijaiyahScreen(onBack: () -> Unit, onLetter: (Letter) -> Unit) {
                 .border(2.dp, BookGold, RoundedCornerShape(16.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         )
-        Spacer(Modifier.height(12.dp))
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Spacer(Modifier.height(14.dp))
+        Box(
+            modifier = Modifier.weight(1f).fillMaxWidth()
+                .pointerInput(page) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { pageDrag = 0f },
+                        onDragEnd = {
+                            // Geser kanan ke kiri = halaman berikutnya,
+                            // sebaliknya = halaman sebelumnya.
+                            if (pageDrag < -60f && page < pages.lastIndex) page++
+                            else if (pageDrag > 60f && page > 0) page--
+                        },
+                        onDragCancel = { }
+                    ) { change, dragAmount ->
+                        change.consume()
+                        pageDrag += dragAmount
+                    }
+                }
         ) {
-            items(Letters) { letter ->
-                LetterCard(letter, selected = selected?.slug == letter.slug) {
-                    selected = letter
-                    onLetter(letter)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(pages[page]) { letter ->
+                        LetterCard(letter, selected = selected?.slug == letter.slug, big = true) {
+                            selected = letter
+                            onLetter(letter)
+                        }
+                    }
                 }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "◀ Berikutnya",
+                fontSize = 16.sp, fontWeight = FontWeight.Black,
+                color = if (page < pages.lastIndex) Brown else Brown.copy(alpha = 0.35f),
+                maxLines = 1, softWrap = false,
+                modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                    .background(Color.White)
+                    .border(2.dp, BookGold, RoundedCornerShape(999.dp))
+                    .clickable(enabled = page < pages.lastIndex) { page++ }
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .semantics { contentDescription = "Halaman huruf berikutnya" }
+            )
+            Text(
+                "${page + 1} dari ${pages.size}",
+                fontSize = 16.sp, fontWeight = FontWeight.Black, color = Brown,
+                maxLines = 1, softWrap = false
+            )
+            Text(
+                "Sebelumnya ▶",
+                fontSize = 16.sp, fontWeight = FontWeight.Black,
+                color = if (page > 0) Brown else Brown.copy(alpha = 0.35f),
+                maxLines = 1, softWrap = false,
+                modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                    .background(Color.White)
+                    .border(2.dp, BookGold, RoundedCornerShape(999.dp))
+                    .clickable(enabled = page > 0) { page-- }
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .semantics { contentDescription = "Halaman huruf sebelumnya" }
+            )
         }
+        Spacer(Modifier.height(22.dp))
     }
 }
 
