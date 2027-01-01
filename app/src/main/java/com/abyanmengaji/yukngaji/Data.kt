@@ -84,25 +84,31 @@ data class Jilid(
     val slugs: List<String>
 )
 
+// Slug suara tiap sel latihan: j<nomor jilid>_<nomor sel dua digit>,
+// misalnya j1_04 = sel ke-4 Jilid 1. Tiap sel punya suara sendiri
+// untuk suara wanita (w_) dan laki-laki (l_).
+fun cellSlugs(jilid: Int, count: Int): List<String> =
+    (1..count).map { "j${jilid}_" + it.toString().padStart(2, '0') }
+
 // Enam jilid bertahap; latihan dibuat sendiri dari kaidah umum,
 // bukan menyalin isi atau susunan halaman buku mana pun.
 val JilidList = listOf(
     Jilid(1, "Huruf tunggal berfathah", "Dibaca langsung: a, ba, ta, tsa",
         listOf("أَ", "بَ", "تَ", "ثَ", "جَ", "حَ", "خَ", "دَ", "ذَ", "رَ", "زَ", "سَ", "شَ", "صَ", "ضَ", "طَ"),
-        listOf("alif", "ba", "ta", "tsa")),
+        cellSlugs(1, 16)),
     Jilid(2, "Huruf bersambung dan bacaan panjang", "Huruf awal, tengah, akhir, lalu mad alif",
         listOf("بَـتَـ", "ـبَـ", "ـتَـ", "بَا", "تَا", "ثَا", "جَا", "حَا", "خَا", "دَا", "ذَا", "رَا", "زَا", "سَا", "شَا", "صَا"),
-        listOf("ba", "ta", "tsa", "jim")),
+        cellSlugs(2, 16)),
     Jilid(3, "Kasrah, dhammah, dan mad", "Bunyi i, u, lalu bacaan panjang",
         listOf("بِ", "بُ", "تِ", "تُ", "ثِ", "ثُ", "جِ", "جُ", "بِي", "بُو", "تِي", "تُو", "ثِي", "ثُو", "جِي", "جُو"),
-        listOf("ba", "ta", "tsa", "jim")),
+        cellSlugs(3, 16)),
     Jilid(4, "Tanwin, sukun, dan qalqalah", "Bunyi an, in, un dan huruf mati",
         listOf("بًا", "بٍ", "بٌ", "تًا", "تٍ", "تٌ", "بَيْ", "بَوْ", "تَيْ", "تَوْ", "أَمْ", "أَنْ", "قَدْ", "قَطْ", "يَجْعَلْ", "يَخْلُقْ"),
-        listOf("ba", "ta", "qaf", "dal")),
+        cellSlugs(4, 16)),
     Jilid(5, "Alif lam, waqaf, dan tasydid", "Qamariyah, syamsiyah, dan bacaan ditekan",
         listOf("الْقَمَرُ", "الشَّمْسُ", "الْكِتَابُ", "النُّورُ", "الْحَمْدُ", "الرَّحْمٰنِ", "مُحَمَّدٌ", "رَسُولٌ", "إِنَّ", "أَنَّ", "رَبِّ", "حَقٌّ"),
-        listOf("lam", "sin", "mim", "ra")),
+        cellSlugs(5, 12)),
     Jilid(6, "Iqlab, ikhfa, dan bacaan sulit", "Hukum nun sukun, tanwin, dan waqaf",
         listOf("مِنْ بَعْدِ", "سَمِيعٌ بَصِيرٌ", "عَلِيمٌ حَكِيمٌ", "مِنْ رَبِّهِمْ", "أَنْعَمْتَ", "الْمَغْضُوبِ", "الضَّالِّينَ", "قُلْ هُوَ اللَّهُ أَحَدٌ"),
-        listOf("nun", "ba", "sin", "ha"))
+        cellSlugs(6, 8))
 )

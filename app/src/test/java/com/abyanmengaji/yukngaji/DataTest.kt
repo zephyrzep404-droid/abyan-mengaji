@@ -36,6 +36,10 @@ class DataTest {
     fun jilidComplete() {
         assertEquals(6, JilidList.size)
         assertEquals(listOf(1, 2, 3, 4, 5, 6), JilidList.map { it.number })
-        assertTrue(JilidList.all { it.examples.isNotEmpty() && it.slugs.isNotEmpty() })
+        assertTrue(JilidList.all { it.examples.size == it.slugs.size })
+        assertEquals(84, JilidList.sumOf { it.slugs.size })
+        assertEquals(84, JilidList.flatMap { it.slugs }.toSet().size)
+        assertEquals("j1_01", JilidList[0].slugs.first())
+        assertEquals("j6_08", JilidList[5].slugs.last())
     }
 }

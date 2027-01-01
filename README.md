@@ -7,8 +7,9 @@ Aplikasi belajar mengaji anak usia 2 tahun ke atas: huruf hijaiyah, doa pendek, 
 - 30 huruf hijaiyah (termasuk Lam Alif dan Hamzah), ketuk huruf untuk mendengar namanya.
 - Pilihan suara: Wanita Ceria dan Laki-laki Hangat, terpisah, tidak digabung.
 - Doa pendek: sebelum makan, sebelum tidur, bangun tidur, sebelum belajar.
-- Bermain: tebak huruf.
+- Tiap sel latihan Jilid 1-6 bisa diketuk untuk mendengar bacaannya, suara wanita atau laki-laki.
+- Bermain: dengarkan bunyinya, lalu tebak hurufnya; salah bisa coba lagi.
 
-Batch v0.5.0. Pengucapan nama huruf mengikuti nama huruf hijaiyah yang umum diajarkan di Indonesia; tetap dampingi anak dan koreksi pelafalan bersama guru mengaji.
+Batch v0.6.0. Pengucapan nama huruf mengikuti nama huruf hijaiyah yang umum diajarkan di Indonesia; tetap dampingi anak dan koreksi pelafalan bersama guru mengaji.
 
 2026 © aconk&bhod team

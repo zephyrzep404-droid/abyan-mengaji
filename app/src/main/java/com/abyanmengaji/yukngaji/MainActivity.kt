@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,11 +42,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,13 +69,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.random.Random
-import kotlinx.coroutines.launch
 
-private val NightTop = Color(0xFF10294F)
-private val NightBottom = Color(0xFF155E75)
 private val Gold = Color(0xFFFFE08A)
-private val Cream = Color(0xFFFFF8DC)
-private val DarkText = Color(0xFF173333)
+private val Cream = Color(0xFFFFF3D6)
+private val Brown = Color(0xFF6B3F1D)
+private val BrownSoft = Color(0xFF8A5A2B)
+private val DarkText = BrownSoft
 private val CardGreen = Color(0xFF57CC6B)
 private val CardYellow = Color(0xFFFFD166)
 private val CardBlue = Color(0xFF4CC9F0)
@@ -82,8 +83,8 @@ private val Orange = Color(0xFFF59E0B)
 private val BookGreen = Color(0xFF0B4D2A)
 private val BookGreenDark = Color(0xFF06351D)
 private val BookGold = Color(0xFFC9A227)
-private val PageCream = Color(0xFFFFF6D8)
-private val PageCream2 = Color(0xFFF7E8B8)
+private val PageCream = Color.White
+private val PageCream2 = Color(0xFFFFFDF5)
 
 private enum class Screen { Home, Jilid, Hijaiyah, Doa, Suara, Bermain }
 
@@ -110,7 +111,16 @@ private fun YukNgajiApp() {
     var screen by remember { mutableStateOf(Screen.Home) }
     var selectedJilid by remember { mutableIntStateOf(1) }
     val cover = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    // Lembut Klasik: sampul mengejar target jari dengan redaman,
+    // bukan menempel kaku; lepas jari diteruskan soft ke ujung.
+    var coverTarget by remember { mutableFloatStateOf(0f) }
+    var coverSettle by remember { mutableStateOf(true) }
+    LaunchedEffect(coverTarget, coverSettle) {
+        cover.animateTo(
+            coverTarget,
+            tween(if (coverSettle) 650 else 150, easing = FastOutSlowInEasing)
+        )
+    }
     val prefix = if (voice == "laki") "l" else "w"
 
     val goHome: () -> Unit = {
@@ -119,7 +129,8 @@ private fun YukNgajiApp() {
     }
     BackHandler(enabled = screen != Screen.Home) { goHome() }
     BackHandler(enabled = screen == Screen.Home && cover.value > 0.98f) {
-        scope.launch { cover.animateTo(0f, tween(650, easing = FastOutSlowInEasing)) }
+        coverSettle = true
+        coverTarget = 0f
     }
 
     Box(
@@ -133,7 +144,8 @@ private fun YukNgajiApp() {
                 coverProgress = cover.value,
                 onJilid = { selectedJilid = it; screen = Screen.Jilid },
                 onCloseCover = {
-                    scope.launch { cover.animateTo(0f, tween(650, easing = FastOutSlowInEasing)) }
+                    coverSettle = true
+                    coverTarget = 0f
                 },
                 onMenu = { screen = it },
                 onLetter = { player.play("${prefix}_${it.slug}") },
@@ -145,9 +157,17 @@ private fun YukNgajiApp() {
             )
             Screen.Jilid -> JilidScreen(
                 selected = selectedJilid,
-                onSelect = { selectedJilid = it },
+                onSelect = {
+                    player.stop()
+                    selectedJilid = it
+                },
                 onBack = goHome,
+                onCell = { jilid, index ->
+                    player.play("${prefix}_${jilid.slugs[index]}")
+                },
                 onListen = { jilid ->
+                    // Jujur: membaca semua contoh halaman ini berurutan,
+                    // kanan ke kiri, bukan hanya nama huruf pokok.
                     player.playSequence(jilid.slugs.map { "${prefix}_$it" })
                 }
             )
@@ -176,9 +196,14 @@ private fun YukNgajiApp() {
         if (screen == Screen.Home) {
             CoverScreen(
                 progress = cover.value,
-                onDragTo = { target -> scope.launch { cover.snapTo(target) } },
+                targetProgress = coverTarget,
+                onDragTo = { target ->
+                    coverSettle = false
+                    coverTarget = target
+                },
                 onRelease = { target ->
-                    scope.launch { cover.animateTo(target, tween(650, easing = FastOutSlowInEasing)) }
+                    coverSettle = true
+                    coverTarget = target
                 }
             )
         }
@@ -203,10 +228,12 @@ private fun BookPageFrame() {
 }
 
 @Composable
-private fun CoverScreen(progress: Float, onDragTo: (Float) -> Unit, onRelease: (Float) -> Unit) {
+private fun CoverScreen(progress: Float, targetProgress: Float, onDragTo: (Float) -> Unit, onRelease: (Float) -> Unit) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
         var lastDrag by remember { mutableStateOf(0f) }
+        var startTarget by remember { mutableFloatStateOf(0f) }
+        var totalDrag by remember { mutableFloatStateOf(0f) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -219,24 +246,31 @@ private fun CoverScreen(progress: Float, onDragTo: (Float) -> Unit, onRelease: (
                     shadowElevation = 18f * progress
                 }
                 .background(Brush.verticalGradient(listOf(BookGreen, BookGreenDark)))
-                .pointerInput(widthPx) {
+                .pointerInput(widthPx, targetProgress) {
                     detectHorizontalDragGestures(
-                        onDragStart = { lastDrag = 0f },
+                        onDragStart = {
+                            lastDrag = 0f
+                            totalDrag = 0f
+                            startTarget = targetProgress
+                        },
                         onDragEnd = {
                             val target = when {
                                 lastDrag < -6f -> 1f
                                 lastDrag > 6f -> 0f
-                                progress > 0.35f -> 1f
+                                targetProgress > 0.35f -> 1f
                                 else -> 0f
                             }
                             onRelease(target)
                         },
-                        onDragCancel = { onRelease(if (progress > 0.35f) 1f else 0f) }
+                        onDragCancel = { onRelease(if (targetProgress > 0.35f) 1f else 0f) }
                     ) { change, dragAmount ->
                         change.consume()
                         lastDrag = dragAmount
-                        // Geser ke kiri membuka, geser ke kanan menutup; soft mengikuti jari.
-                        onDragTo((progress - dragAmount / (widthPx * 0.72f)).coerceIn(0f, 1f))
+                        totalDrag += dragAmount
+                        // Geser ke kiri membuka, ke kanan menutup. Target
+                        // dihitung dari awal seretan, sampul mengejarnya
+                        // dengan redaman (Lembut Klasik).
+                        onDragTo((startTarget - totalDrag / (widthPx * 0.72f)).coerceIn(0f, 1f))
                     }
                 }
                 .semantics { contentDescription = "Sampul Yuk Ngaji, geser ke kiri untuk membuka" }
@@ -307,7 +341,7 @@ private fun HomeScreen(
             .padding(start = (20 + 46 * coverProgress).dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Daftar Isi", fontSize = 38.sp, fontWeight = FontWeight.Black, color = BookGreen)
+        Text("Daftar Isi", fontSize = 38.sp, fontWeight = FontWeight.Black, color = Brown)
         Text(
             "Assalamualaikum, ayo belajar mengaji",
             fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DarkText, textAlign = TextAlign.Center
@@ -317,7 +351,7 @@ private fun HomeScreen(
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White.copy(alpha = 0.72f))
+                    .background(Color.White)
                     .border(1.dp, BookGold.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
                     .clickable { onJilid(jilid.number) }
                     .padding(horizontal = 14.dp, vertical = 11.dp)
@@ -332,7 +366,7 @@ private fun HomeScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Jilid ${jilid.number}", fontSize = 19.sp, fontWeight = FontWeight.Black, color = BookGreen)
+                    Text("Jilid ${jilid.number}", fontSize = 19.sp, fontWeight = FontWeight.Black, color = Brown)
                     Text(jilid.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkText)
                 }
                 Text("‹", fontSize = 30.sp, fontWeight = FontWeight.Black, color = BookGold)
@@ -369,15 +403,13 @@ private fun HomeScreen(
         Spacer(Modifier.height(10.dp))
         Text(
             "Tutup Sampul",
-            fontSize = 16.sp, fontWeight = FontWeight.Black, color = BookGreen,
+            fontSize = 16.sp, fontWeight = FontWeight.Black, color = Brown,
             modifier = Modifier.clip(RoundedCornerShape(999.dp))
                 .border(2.dp, BookGold, RoundedCornerShape(999.dp))
                 .clickable { onCloseCover() }
                 .padding(horizontal = 22.dp, vertical = 10.dp)
                 .semantics { contentDescription = "Tutup sampul" }
         )
-        Spacer(Modifier.height(8.dp))
-        Text("Tombol besar • suara jelas • tanpa iklan", fontSize = 14.sp, color = DarkText, textAlign = TextAlign.Center)
     }
 }
 
@@ -386,10 +418,11 @@ private fun JilidScreen(
     selected: Int,
     onSelect: (Int) -> Unit,
     onBack: () -> Unit,
+    onCell: (Jilid, Int) -> Unit,
     onListen: (Jilid) -> Unit
 ) {
     val jilid = JilidList.first { it.number == selected }
-    var picked by remember(selected) { mutableStateOf<String?>(null) }
+    var picked by remember(selected) { mutableIntStateOf(-1) }
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader("Jilid ${jilid.number}", onBack)
         Row(
@@ -399,20 +432,20 @@ private fun JilidScreen(
             JilidList.forEach { item ->
                 Box(
                     modifier = Modifier.size(48.dp).clip(CircleShape)
-                        .background(if (item.number == selected) Gold else Color.White.copy(alpha = 0.75f))
+                        .background(if (item.number == selected) Gold else Color.White)
                         .border(2.dp, if (item.number == selected) Orange else BookGold, CircleShape)
                         .clickable { onSelect(item.number) }
                         .semantics { contentDescription = "Pilih Jilid ${item.number}" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("${item.number}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = BookGreen)
+                    Text("${item.number}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Brown)
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-                .clip(RoundedCornerShape(22.dp)).background(BookGreen)
+                .clip(RoundedCornerShape(22.dp)).background(Brown)
                 .border(2.dp, BookGold, RoundedCornerShape(22.dp)).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -428,18 +461,21 @@ private fun JilidScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(jilid.examples) { example ->
+                itemsIndexed(jilid.examples) { index, example ->
                     Box(
                         modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                            .background(if (picked == example) Gold else Color.White.copy(alpha = 0.78f))
-                            .border(2.dp, if (picked == example) Orange else BookGold.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                            .clickable { picked = example }
+                            .background(if (picked == index) Cream else Color.White)
+                            .border(2.dp, if (picked == index) Orange else BookGold, RoundedCornerShape(20.dp))
+                            .clickable {
+                                picked = index
+                                onCell(jilid, index)
+                            }
                             .padding(vertical = 18.dp, horizontal = 4.dp)
-                            .semantics { contentDescription = "Latihan $example" },
+                            .semantics { contentDescription = "Latihan $example, ketuk untuk mendengar bacaannya" },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(example, fontSize = if (jilid.number == 6) 25.sp else 34.sp,
-                            fontWeight = FontWeight.Black, color = BookGreen, maxLines = 1, softWrap = false)
+                            fontWeight = FontWeight.Black, color = Brown, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -449,9 +485,9 @@ private fun JilidScreen(
                 .clip(RoundedCornerShape(999.dp)).background(Orange)
                 .clickable { onListen(jilid) }
                 .padding(horizontal = 26.dp, vertical = 14.dp)
-                .semantics { contentDescription = "Dengar pokok Jilid ${jilid.number}" }
+                .semantics { contentDescription = "Dengar semua contoh Jilid ${jilid.number}" }
         ) {
-            Text("▶ Dengar Pokok", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF231100))
+            Text("▶ Dengar Semua Contoh", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF231100))
         }
         Spacer(Modifier.height(10.dp))
         Text("Halaman Jilid ${jilid.number} dari 6", fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -466,15 +502,16 @@ private fun MenuCard(symbol: String, label: String, color: Color, modifier: Modi
         modifier = modifier
             .height(96.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(color)
+            .background(Color.White)
+            .border(2.dp, BookGold, RoundedCornerShape(28.dp))
             .clickable { onClick() }
             .padding(8.dp)
             .semantics { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(symbol, fontSize = 40.sp, fontWeight = FontWeight.Black, color = DarkText)
-        Text(label, fontSize = 21.sp, fontWeight = FontWeight.Black, color = DarkText)
+        Text(symbol, fontSize = 40.sp, fontWeight = FontWeight.Black, color = Brown)
+        Text(label, fontSize = 21.sp, fontWeight = FontWeight.Black, color = Brown)
     }
 }
 
@@ -484,10 +521,10 @@ private fun LetterCard(letter: Letter, selected: Boolean, modifier: Modifier = M
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(23.dp))
-            .background(if (selected) Gold else Cream)
+            .background(if (selected) Cream else Color.White)
             .border(
-                width = if (selected) 3.dp else 1.dp,
-                color = if (selected) Orange else Color(0xFFB8C9C9),
+                width = if (selected) 3.dp else 2.dp,
+                color = if (selected) Orange else BookGold,
                 shape = RoundedCornerShape(23.dp)
             )
             .clickable { onClick() }
@@ -495,12 +532,12 @@ private fun LetterCard(letter: Letter, selected: Boolean, modifier: Modifier = M
             .semantics { contentDescription = "Huruf ${letter.name}" },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(letter.arab, fontSize = 42.sp, fontWeight = FontWeight.Black, color = Color(0xFF0B4D2A), maxLines = 1)
+        Text(letter.arab, fontSize = 42.sp, fontWeight = FontWeight.Black, color = Brown, maxLines = 1)
         Text(
             letter.name,
             fontSize = if (letter.name.length > 5) 12.sp else 15.sp,
             fontWeight = FontWeight.Black,
-            color = Color(0xFF10294F),
+            color = BrownSoft,
             maxLines = 1,
             softWrap = false
         )
@@ -517,7 +554,7 @@ private fun ScreenHeader(title: String, onBack: () -> Unit) {
             "‹",
             fontSize = 40.sp,
             fontWeight = FontWeight.Black,
-            color = BookGreen,
+            color = Brown,
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable { onBack() }
@@ -528,7 +565,7 @@ private fun ScreenHeader(title: String, onBack: () -> Unit) {
             title,
             fontSize = 32.sp,
             fontWeight = FontWeight.Black,
-            color = BookGreen,
+            color = Brown,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center
         )
@@ -549,7 +586,8 @@ private fun HijaiyahScreen(onBack: () -> Unit, onLetter: (Letter) -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(BookGreen.copy(alpha = 0.92f))
+                .background(Brown)
+                .border(2.dp, BookGold, RoundedCornerShape(16.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         )
         Spacer(Modifier.height(12.dp))
@@ -584,13 +622,13 @@ private fun DoaScreen(onBack: () -> Unit, onPlay: (Doa) -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(26.dp))
-                        .background(Color.White.copy(alpha = 0.78f))
-                        .border(2.dp, Gold.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
+                        .background(Color.White)
+                        .border(2.dp, BookGold, RoundedCornerShape(26.dp))
                         .padding(18.dp)
                 ) {
-                    Text(doa.title, fontSize = 24.sp, fontWeight = FontWeight.Black, color = BookGreen)
+                    Text(doa.title, fontSize = 24.sp, fontWeight = FontWeight.Black, color = Brown)
                     Spacer(Modifier.height(8.dp))
-                    Text(doa.arab, fontSize = 26.sp, color = BookGreen, lineHeight = 40.sp)
+                    Text(doa.arab, fontSize = 26.sp, color = Brown, lineHeight = 40.sp)
                     Spacer(Modifier.height(8.dp))
                     Text(doa.latin, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DarkText)
                     Spacer(Modifier.height(6.dp))
@@ -638,37 +676,20 @@ private fun SuaraScreen(
         Spacer(Modifier.height(18.dp))
         VoiceCard(
             title = "Wanita Ceria",
-            desc = "Suara wanita nomor 2, cerah dan ramah untuk anak.",
+            desc = "Suara wanita yang cerah dan ramah untuk anak.",
             active = voice == "wanita",
             onSelect = { onSelect("wanita") },
             onPreview = { onPreview("wanita") }
         )
         VoiceCard(
             title = "Laki-laki Hangat",
-            desc = "Suara laki-laki nomor 1, tenang dan hangat.",
+            desc = "Suara laki-laki yang tenang dan hangat.",
             active = voice == "laki",
             onSelect = { onSelect("laki") },
             onPreview = { onPreview("laki") }
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 10.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(BookGreen.copy(alpha = 0.92f))
-                .padding(15.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "Suara terpilih: ${if (voice == "laki") "Laki-laki Hangat" else "Wanita Ceria"}",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-        }
         Text(
-            "Pilihan tersimpan di Pengaturan",
+            "Pilihan suara tersimpan di HP ini.",
             fontSize = 15.sp,
             color = DarkText,
             textAlign = TextAlign.Center,
@@ -691,7 +712,7 @@ private fun VoiceCard(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(30.dp))
-            .background(if (active) Gold.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.78f))
+            .background(if (active) Cream else Color.White)
             .border(
                 width = 4.dp,
                 color = if (active) Orange else BookGold.copy(alpha = 0.65f),
@@ -705,7 +726,7 @@ private fun VoiceCard(
             Box(
                 modifier = Modifier
                     .size(30.dp)
-                    .border(4.dp, BookGreen, CircleShape),
+                    .border(4.dp, Brown, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (active) {
@@ -718,7 +739,7 @@ private fun VoiceCard(
                 }
             }
             Spacer(Modifier.size(12.dp))
-            Text(title, fontSize = 27.sp, fontWeight = FontWeight.Black, color = BookGreen)
+            Text(title, fontSize = 27.sp, fontWeight = FontWeight.Black, color = Brown)
         }
         Spacer(Modifier.height(8.dp))
         Text(desc, fontSize = 16.sp, color = DarkText, lineHeight = 22.sp)
@@ -726,7 +747,7 @@ private fun VoiceCard(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(BookGreen)
+                .background(Brown)
                 .clickable { onPreview() }
                 .padding(horizontal = 20.dp, vertical = 13.dp)
                 .semantics { contentDescription = "Dengar contoh $title" }
@@ -740,10 +761,21 @@ private fun VoiceCard(
 private fun BermainScreen(onBack: () -> Unit, onHear: (Letter) -> Unit) {
     var round by remember { mutableIntStateOf(0) }
     var score by remember { mutableIntStateOf(0) }
-    var picked by remember { mutableStateOf<String?>(null) }
-    val target = remember(round) { Letters[Random.nextInt(Letters.size)] }
+    var wrong by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var solved by remember { mutableStateOf(false) }
+    var lastTarget by remember { mutableStateOf<String?>(null) }
+    val target = remember(round) {
+        var pick = Letters[Random.nextInt(Letters.size)]
+        while (pick.slug == lastTarget) pick = Letters[Random.nextInt(Letters.size)]
+        pick
+    }
     val options = remember(round) {
         (listOf(target) + Letters.filter { it.slug != target.slug }.shuffled().take(3)).shuffled()
+    }
+    // Bunyi soal otomatis tiap soal baru; anak tidak perlu menekan dulu.
+    LaunchedEffect(round) {
+        lastTarget = target.slug
+        onHear(target)
     }
     Column(
         modifier = Modifier
@@ -752,21 +784,12 @@ private fun BermainScreen(onBack: () -> Unit, onHear: (Letter) -> Unit) {
     ) {
         ScreenHeader("Bermain", onBack)
         Text(
-            "Tebak hurufnya ya!",
-            fontSize = 24.sp,
+            "Dengarkan, lalu tebak hurufnya!",
+            fontSize = 26.sp,
             fontWeight = FontWeight.Black,
-            color = DarkText,
+            color = Brown,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Mana huruf ${target.name}?",
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Black,
-            color = BookGreen,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -785,9 +808,9 @@ private fun BermainScreen(onBack: () -> Unit, onHear: (Letter) -> Unit) {
                 .background(CardBlue)
                 .clickable { onHear(target) }
                 .padding(horizontal = 24.dp, vertical = 14.dp)
-                .semantics { contentDescription = "Dengarkan nama huruf" }
+                .semantics { contentDescription = "Dengarkan lagi bunyi hurufnya" }
         ) {
-            Text("♪ Dengarkan", fontSize = 20.sp, fontWeight = FontWeight.Black, color = DarkText)
+            Text("♪ Dengarkan Lagi", fontSize = 20.sp, fontWeight = FontWeight.Black, color = DarkText)
         }
         Spacer(Modifier.height(18.dp))
         Column(
@@ -797,38 +820,55 @@ private fun BermainScreen(onBack: () -> Unit, onHear: (Letter) -> Unit) {
             options.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { letter ->
-                        val isPicked = picked == letter.slug
-                        val isRight = letter.slug == target.slug
+                        val isWrong = letter.slug in wrong
+                        val isRight = solved && letter.slug == target.slug
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(26.dp))
                                 .background(
                                     when {
-                                        picked != null && isRight -> CardGreen
-                                        isPicked -> CardPink
-                                        else -> Color.White.copy(alpha = 0.82f)
+                                        isRight -> CardGreen
+                                        isWrong -> CardPink
+                                        else -> Color.White
                                     }
                                 )
-                                .clickable(enabled = picked == null) {
-                                    picked = letter.slug
-                                    if (isRight) score++
+                                .border(2.dp, if (isRight) Orange else BookGold, RoundedCornerShape(26.dp))
+                                .clickable(enabled = !solved && !isWrong) {
+                                    if (letter.slug == target.slug) {
+                                        solved = true
+                                        if (wrong.isEmpty()) score++
+                                    } else {
+                                        // Salah tidak mengunci soal: pilihan itu
+                                        // saja yang mati, anak bisa coba lagi.
+                                        wrong = wrong + letter.slug
+                                    }
                                 }
                                 .padding(vertical = 18.dp)
-                                .semantics { contentDescription = "Pilihan huruf ${letter.name}" },
+                                .semantics { contentDescription = "Pilihan huruf" },
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(letter.arab, fontSize = 56.sp, fontWeight = FontWeight.Black, color = Color(0xFF17633A))
+                            Text(letter.arab, fontSize = 56.sp, fontWeight = FontWeight.Black, color = Brown)
                         }
                     }
                 }
             }
         }
-        if (picked != null) {
+        if (wrong.isNotEmpty() && !solved) {
             Spacer(Modifier.height(16.dp))
             Text(
-                if (picked == target.slug) "Hebat! Benar, itu huruf ${target.name} ★"
-                else "Belum tepat. Itu huruf ${target.name}, coba lagi ya.",
+                "Belum tepat, coba lagi ya.",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Black,
+                color = DarkText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+            )
+        }
+        if (solved) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Hebat! Benar, itu huruf ${target.name} ★",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Black,
                 color = DarkText,
@@ -842,7 +882,8 @@ private fun BermainScreen(onBack: () -> Unit, onHear: (Letter) -> Unit) {
                     .clip(RoundedCornerShape(999.dp))
                     .background(Orange)
                     .clickable {
-                        picked = null
+                        wrong = emptySet()
+                        solved = false
                         round++
                     }
                     .padding(horizontal = 28.dp, vertical = 15.dp)
