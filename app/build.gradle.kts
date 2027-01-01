@@ -19,8 +19,8 @@ android {
         applicationId = "com.abyanmengaji.yukngaji"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         resConfigs("en", "in")
     }
     // Debug keystore tetap (Base64, kredensial debug standar) supaya

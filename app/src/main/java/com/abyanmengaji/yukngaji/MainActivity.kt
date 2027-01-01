@@ -46,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -150,15 +149,16 @@ private fun Stars() {
         animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
         label = "starAlpha"
     )
+    // Bintang di tepi saja, jauh dari judul dan teks petunjuk.
     val spots = listOf(
-        30.dp to 76.dp, 320.dp to 128.dp, 48.dp to 300.dp,
-        330.dp to 420.dp, 24.dp to 560.dp, 310.dp to 640.dp
+        6.dp to 210.dp, 378.dp to 260.dp, 6.dp to 470.dp,
+        378.dp to 540.dp, 6.dp to 700.dp, 378.dp to 760.dp
     )
     spots.forEach { (x, y) ->
         Text(
             "★",
             color = Gold.copy(alpha = alpha),
-            fontSize = 20.sp,
+            fontSize = 14.sp,
             modifier = Modifier.offset(x = x, y = y)
         )
     }
@@ -255,23 +255,30 @@ private fun MenuCard(symbol: String, label: String, color: Color, modifier: Modi
 
 @Composable
 private fun LetterCard(letter: Letter, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    var pop by remember { mutableStateOf(false) }
-    val scale = if (pop) 1.12f else 1f
+    // Kartu tidak membesar: terpilih ditandai warna + garis tepi, tidak menimpa tetangga.
     Column(
         modifier = modifier
-            .scale(scale)
             .clip(RoundedCornerShape(23.dp))
-            .background(if (selected) Gold else Color.White)
-            .clickable {
-                pop = true
-                onClick()
-            }
+            .background(if (selected) Gold else Cream)
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = if (selected) Orange else Color(0xFFB8C9C9),
+                shape = RoundedCornerShape(23.dp)
+            )
+            .clickable { onClick() }
             .padding(vertical = 10.dp, horizontal = 2.dp)
             .semantics { contentDescription = "Huruf ${letter.name}" },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(letter.arab, fontSize = 42.sp, fontWeight = FontWeight.Black, color = Color(0xFF17633A))
-        Text("${letter.name} ♪", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334455))
+        Text(letter.arab, fontSize = 42.sp, fontWeight = FontWeight.Black, color = Color(0xFF0B4D2A), maxLines = 1)
+        Text(
+            letter.name,
+            fontSize = if (letter.name.length > 5) 12.sp else 15.sp,
+            fontWeight = FontWeight.Black,
+            color = Color(0xFF10294F),
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -315,7 +322,10 @@ private fun HijaiyahScreen(onBack: () -> Unit, onLetter: (Letter) -> Unit) {
             fontWeight = FontWeight.Bold,
             color = Color.White,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.Black.copy(alpha = 0.35f))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         )
         Spacer(Modifier.height(12.dp))
         LazyVerticalGrid(
