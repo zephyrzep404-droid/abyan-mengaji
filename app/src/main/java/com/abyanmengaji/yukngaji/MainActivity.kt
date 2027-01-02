@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
@@ -39,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,10 +52,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -71,7 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.abs
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 private val Gold = Color(0xFFFFE08A)
@@ -88,7 +93,13 @@ private val BookGreen = Color(0xFF0B4D2A)
 private val BookGreenDark = Color(0xFF06351D)
 private val BookGold = Color(0xFFC9A227)
 private val PageCream = Color.White
-private val PageCream2 = Color(0xFFFFFDF5)
+
+// Putih sebagai gambar bitmap, bukan warna: mode gelap paksa HP conk
+// membalik permukaan putih berwarna menjadi hitam (terbukti di
+// screenshot v0.6.0/v0.7.0), sedangkan gambar/foto tidak dibalik.
+@Composable
+private fun Modifier.whitePage(): Modifier =
+    this.paint(painterResource(R.drawable.putih), contentScale = ContentScale.FillBounds)
 
 private enum class Screen { Home, Jilid, Hijaiyah, Doa, Suara, Bermain }
 
@@ -96,7 +107,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    background = Color.White, surface = Color.White,
+                    onBackground = Brown, onSurface = Brown
+                )
+            ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = PageCream) {
                     YukNgajiApp()
                 }
@@ -115,15 +131,16 @@ private fun YukNgajiApp() {
     var screen by remember { mutableStateOf(Screen.Home) }
     var selectedJilid by remember { mutableIntStateOf(1) }
     val cover = remember { Animatable(0f) }
-    // Lembut Klasik: sampul mengejar target jari dengan redaman,
-    // bukan menempel kaku; lepas jari diteruskan soft ke ujung.
-    var coverTarget by remember { mutableFloatStateOf(0f) }
-    var coverSettle by remember { mutableStateOf(true) }
-    LaunchedEffect(coverTarget, coverSettle) {
-        cover.animateTo(
-            coverTarget,
-            tween(if (coverSettle) 650 else 150, easing = FastOutSlowInEasing)
-        )
+    var coverOpen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Sekali geser langsung terbuka/tertutup penuh: selama digeser
+    // sampul menempel jari 1:1 tanpa redaman lambat, lepas jari
+    // diteruskan cepat (320 ms) sampai ujung, tidak perlahan.
+    val animateCover: (Boolean) -> Unit = { open ->
+        coverOpen = open
+        scope.launch {
+            cover.animateTo(if (open) 1f else 0f, tween(320, easing = FastOutSlowInEasing))
+        }
     }
     val prefix = if (voice == "laki") "l" else "w"
 
@@ -132,25 +149,21 @@ private fun YukNgajiApp() {
         screen = Screen.Home
     }
     BackHandler(enabled = screen != Screen.Home) { goHome() }
-    BackHandler(enabled = screen == Screen.Home && cover.value > 0.98f) {
-        coverSettle = true
-        coverTarget = 0f
+    BackHandler(enabled = screen == Screen.Home && coverOpen) {
+        animateCover(false)
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(PageCream, PageCream2)))
+            .whitePage()
     ) {
         BookPageFrame()
         when (screen) {
             Screen.Home -> HomeScreen(
                 coverProgress = cover.value,
                 onJilid = { selectedJilid = it; screen = Screen.Jilid },
-                onCloseCover = {
-                    coverSettle = true
-                    coverTarget = 0f
-                },
+                onCloseCover = { animateCover(false) },
                 onMenu = { screen = it },
                 onLetter = { player.play("${prefix}_${it.slug}") },
                 onListen = {
@@ -197,20 +210,17 @@ private fun YukNgajiApp() {
                 onHear = { player.play("${prefix}_${it.slug}") }
             )
         }
-        if (screen == Screen.Home && coverTarget == 1f) {
+        if (screen == Screen.Home && coverOpen) {
             // Sampul sudah hilang penuh; tepi kiri tetap bisa digeser
             // ke kanan untuk menutup sampul lagi (geser dua arah).
             var edgeDrag by remember { mutableFloatStateOf(0f) }
             Box(
-                modifier = Modifier.fillMaxSize().width(30.dp)
+                modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().width(36.dp)
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures(
                             onDragStart = { edgeDrag = 0f },
                             onDragEnd = {
-                                if (edgeDrag > 50f) {
-                                    coverSettle = true
-                                    coverTarget = 0f
-                                }
+                                if (edgeDrag > 72f) animateCover(false)
                             },
                             onDragCancel = { }
                         ) { change, dragAmount ->
@@ -224,15 +234,8 @@ private fun YukNgajiApp() {
         if (screen == Screen.Home) {
             CoverScreen(
                 progress = cover.value,
-                targetProgress = coverTarget,
-                onDragTo = { target ->
-                    coverSettle = false
-                    coverTarget = target
-                },
-                onRelease = { target ->
-                    coverSettle = true
-                    coverTarget = target
-                }
+                onDragTo = { target -> scope.launch { cover.snapTo(target) } },
+                onRelease = { open -> animateCover(open) }
             )
         }
     }
@@ -251,27 +254,30 @@ private fun BookPageFrame() {
     // Bayangan punggung buku di kiri.
     Box(
         modifier = Modifier.fillMaxSize().width(26.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent)))
+            .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.10f), Color.Transparent)))
     )
 }
 
 @Composable
-private fun CoverScreen(progress: Float, targetProgress: Float, onDragTo: (Float) -> Unit, onRelease: (Float) -> Unit) {
+private fun CoverScreen(progress: Float, onDragTo: (Float) -> Unit, onRelease: (Boolean) -> Unit) {
     // Sesudah terbuka penuh sampul benar-benar hilang, tidak ada strip
     // bekas sampul di kiri. Menutup lagi lewat geser tepi kiri ke kanan
     // atau tombol Tutup Sampul di Daftar Isi.
     if (progress >= 0.999f) return
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-        var lastDrag by remember { mutableStateOf(0f) }
-        var startTarget by remember { mutableFloatStateOf(0f) }
+        var startProgress by remember { mutableFloatStateOf(0f) }
+        // Nilai terbaru tanpa me-restart gesture: pointerInput tidak
+        // boleh bergantung pada progress, itu yang membuat geseran
+        // v0.7.0 terasa perlahan dan harus berkali-kali.
+        val currentProgress by rememberUpdatedState(progress)
         var totalDrag by remember { mutableFloatStateOf(0f) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    // Sampul bergeser keluar ke kiri mengikuti jari secara
-                    // soft (redaman Lembut Klasik), lalu hilang penuh.
+                    // Sampul bergeser keluar ke kiri menempel jari 1:1,
+                    // lalu hilang penuh sesudah sekali geser.
                     transformOrigin = TransformOrigin(0f, 0.5f)
                     rotationY = -16f * progress
                     translationX = -progress * widthPx * 1.02f
@@ -279,29 +285,30 @@ private fun CoverScreen(progress: Float, targetProgress: Float, onDragTo: (Float
                     shadowElevation = 18f * progress
                 }
                 .background(Color(0xFF0A1F3C))
-                .pointerInput(widthPx, targetProgress) {
+                .pointerInput(widthPx) {
                     detectHorizontalDragGestures(
                         onDragStart = {
-                            lastDrag = 0f
                             totalDrag = 0f
-                            startTarget = targetProgress
+                            startProgress = currentProgress
                         },
                         onDragEnd = {
-                            val target = when {
-                                lastDrag < -6f -> 1f
-                                lastDrag > 6f -> 0f
-                                targetProgress > 0.35f -> 1f
-                                else -> 0f
+                            // Sekali geser berarti penuh: geseran kiri
+                            // yang jelas langsung membuka penuh,
+                            // geseran kanan langsung menutup penuh.
+                            val open = when {
+                                totalDrag < -72f -> true
+                                totalDrag > 72f -> false
+                                else -> currentProgress > 0.5f
                             }
-                            onRelease(target)
+                            onRelease(open)
                         },
-                        onDragCancel = { onRelease(if (targetProgress > 0.35f) 1f else 0f) }
+                        onDragCancel = { onRelease(currentProgress > 0.5f) }
                     ) { change, dragAmount ->
                         change.consume()
-                        lastDrag = dragAmount
                         totalDrag += dragAmount
-                        // Geser kanan ke kiri membuka, sebaliknya menutup.
-                        onDragTo((startTarget - totalDrag / (widthPx * 0.72f)).coerceIn(0f, 1f))
+                        // Geser kanan ke kiri membuka, sebaliknya
+                        // menutup; sampul menempel jari 1:1.
+                        onDragTo((startProgress - totalDrag / widthPx).coerceIn(0f, 1f))
                     }
                 }
                 .semantics { contentDescription = "Sampul Yuk Ngaji, geser dari kanan ke kiri untuk membuka" }
@@ -388,7 +395,7 @@ private fun HomeScreen(
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White)
+                    .whitePage()
                     .border(1.dp, BookGold.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
                     .clickable { onJilid(jilid.number) }
                     .padding(horizontal = 14.dp, vertical = 11.dp)
@@ -469,7 +476,7 @@ private fun JilidScreen(
             JilidList.forEach { item ->
                 Box(
                     modifier = Modifier.size(48.dp).clip(CircleShape)
-                        .background(if (item.number == selected) Gold else Color.White)
+                        .then(if (item.number == selected) Modifier.background(Gold) else Modifier.whitePage())
                         .border(2.dp, if (item.number == selected) Orange else BookGold, CircleShape)
                         .clickable { onSelect(item.number) }
                         .semantics { contentDescription = "Pilih Jilid ${item.number}" },
@@ -501,7 +508,7 @@ private fun JilidScreen(
                 itemsIndexed(jilid.examples) { index, example ->
                     Box(
                         modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                            .background(if (picked == index) Cream else Color.White)
+                            .then(if (picked == index) Modifier.background(Cream) else Modifier.whitePage())
                             .border(2.dp, if (picked == index) Orange else BookGold, RoundedCornerShape(20.dp))
                             .clickable {
                                 picked = index
@@ -539,7 +546,7 @@ private fun MenuCard(symbol: String, label: String, color: Color, modifier: Modi
         modifier = modifier
             .height(96.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(Color.White)
+            .whitePage()
             .border(2.dp, BookGold, RoundedCornerShape(28.dp))
             .clickable { onClick() }
             .padding(8.dp)
@@ -558,7 +565,7 @@ private fun LetterCard(letter: Letter, selected: Boolean, modifier: Modifier = M
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(23.dp))
-            .background(if (selected) Cream else Color.White)
+            .then(if (selected) Modifier.background(Cream) else Modifier.whitePage())
             .border(
                 width = if (selected) 3.dp else 2.dp,
                 color = if (selected) Orange else BookGold,
@@ -682,7 +689,7 @@ private fun HijaiyahScreen(onBack: () -> Unit, onLetter: (Letter) -> Unit) {
                 color = if (page < pages.lastIndex) Brown else Brown.copy(alpha = 0.35f),
                 maxLines = 1, softWrap = false,
                 modifier = Modifier.clip(RoundedCornerShape(999.dp))
-                    .background(Color.White)
+                    .whitePage()
                     .border(2.dp, BookGold, RoundedCornerShape(999.dp))
                     .clickable(enabled = page < pages.lastIndex) { page++ }
                     .padding(horizontal = 18.dp, vertical = 10.dp)
@@ -699,7 +706,7 @@ private fun HijaiyahScreen(onBack: () -> Unit, onLetter: (Letter) -> Unit) {
                 color = if (page > 0) Brown else Brown.copy(alpha = 0.35f),
                 maxLines = 1, softWrap = false,
                 modifier = Modifier.clip(RoundedCornerShape(999.dp))
-                    .background(Color.White)
+                    .whitePage()
                     .border(2.dp, BookGold, RoundedCornerShape(999.dp))
                     .clickable(enabled = page > 0) { page-- }
                     .padding(horizontal = 18.dp, vertical = 10.dp)
@@ -723,7 +730,7 @@ private fun DoaScreen(onBack: () -> Unit, onPlay: (Doa) -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(26.dp))
-                        .background(Color.White)
+                        .whitePage()
                         .border(2.dp, BookGold, RoundedCornerShape(26.dp))
                         .padding(18.dp)
                 ) {
@@ -813,7 +820,7 @@ private fun VoiceCard(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(30.dp))
-            .background(if (active) Cream else Color.White)
+            .then(if (active) Modifier.background(Cream) else Modifier.whitePage())
             .border(
                 width = 4.dp,
                 color = if (active) Orange else BookGold.copy(alpha = 0.65f),
@@ -927,11 +934,11 @@ private fun BermainScreen(onBack: () -> Unit, onHear: (Letter) -> Unit) {
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(26.dp))
-                                .background(
+                                .then(
                                     when {
-                                        isRight -> CardGreen
-                                        isWrong -> CardPink
-                                        else -> Color.White
+                                        isRight -> Modifier.background(CardGreen)
+                                        isWrong -> Modifier.background(CardPink)
+                                        else -> Modifier.whitePage()
                                     }
                                 )
                                 .border(2.dp, if (isRight) Orange else BookGold, RoundedCornerShape(26.dp))
